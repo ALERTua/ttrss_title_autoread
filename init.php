@@ -85,6 +85,7 @@ class Title_Autoread extends Plugin {
 		if ($feed_id === null) return;
 
 		$m = $this->_matches($feed_id, $regex);
+		$repeated = array_values(array_filter($m['groups'], fn(array $g) => $g['count'] > 1));
 
 		$this->_reply([
 			'feed_id' => $feed_id,
@@ -94,8 +95,10 @@ class Title_Autoread extends Plugin {
 			'total' => count($m['ids']),
 			'unread' => count($m['unread_ids']),
 			'checked' => $m['checked'],
-			'groups' => array_slice($m['groups'], 0, self::PREVIEW_GROUPS),
-			'groups_total' => count($m['groups']),
+			// a group of one title is no pattern, so the preview leaves it out and only counts it
+			'groups' => array_slice($repeated, 0, self::PREVIEW_GROUPS),
+			'groups_total' => count($repeated),
+			'single_groups' => count($m['groups']) - count($repeated),
 		]);
 	}
 

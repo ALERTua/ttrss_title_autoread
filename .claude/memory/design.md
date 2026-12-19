@@ -25,6 +25,8 @@ metadata:
 - The server checks the regex, not the browser. `Title_Autoread::_matches` calls `RSSUtils::eval_article_filters` with a filter of one rule, as the "Test" button of the filter editor does. Thus the preview gives the same matches as the filter. A JavaScript `RegExp` and PCRE accept different syntax, so a browser check can differ from the filter.
 - The check reads each title of the feed, not only the rows that the headline list shows. A feed of about 6000 titles takes about 50 ms.
 - `preview` also groups the matches by `_title_shape`, which splits a title as the regex builder does: digit runs become `#`, and the ` at owner/repo` tail stays. The rows come newest first, so the groups come in the order of their newest match. The reply holds at most `PREVIEW_GROUPS` groups and `PREVIEW_GROUP_ITEMS` titles in each group. The regex ` released ` on about 6000 titles gives 380 groups and a reply of about 50 KB with these limits.
+- `preview` leaves out each group of one title and sends only their number in `single_groups`. The user decided that a group of one title is no pattern.
+- "Use" on a group puts `regexFromTitle` of the newest title of the group into the regex field. The regex builder and `_title_shape` split a title the same way, so that regex matches exactly the titles of the group. Keep the two splits equal.
 - The panel keeps the shapes of the groups that the user opened, so a new check does not close them.
 - The front end sends the check 500 ms after the last change of the regex field. Each check has a sequence number, and the panel drops a reply that is older than the last check.
 

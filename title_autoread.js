@@ -163,7 +163,7 @@ require(['dojo/_base/kernel', 'dojo/ready'], function (dojo, ready) {
 				this.ui.status = el('div', {class: 'tar-status'});
 				this.ui.matches = el('ul', {class: 'tar-matches'});
 				this.ui.matches_box = el('div', {class: 'tar-matches-box', style: 'display: none'}, [
-					el('label', {text: __('Matches, grouped by title shape (digits become #). A click opens a group.')}),
+					el('label', {text: __('Matches, grouped by title shape (digits become #). A click opens a group, "Use" puts its regex into the field.')}),
 					this.ui.matches,
 				]);
 				this.ui.templates = el('ul', {class: 'tar-templates'});
@@ -435,7 +435,7 @@ require(['dojo/_base/kernel', 'dojo/ready'], function (dojo, ready) {
 			_renderMatches: function (reply) {
 				this.ui.matches.innerHTML = '';
 
-				if (!reply || !reply.groups || !reply.groups.length) {
+				if (!reply || !reply.groups || (!reply.groups.length && !reply.single_groups)) {
 					this.ui.matches_box.style.display = 'none';
 					return;
 				}
@@ -465,6 +465,16 @@ require(['dojo/_base/kernel', 'dojo/ready'], function (dojo, ready) {
 							class: 'tar-date',
 							text: (g.unread ? __('%u unread, ').replace('%u', g.unread) : '') + __('last %s').replace('%s', g.last),
 						}),
+						// the regex of a title of the group matches exactly the titles of that shape
+						el('button', {
+							type: 'button', class: 'tar-small', text: __('Use'),
+							title: __('Put the regex of this group into the regex field'),
+							onclick: (e) => {
+								e.stopPropagation();
+								this.ui.regex.value = regexFromTitle(g.items[0].title);
+								this._schedule(0);
+							},
+						}),
 					]);
 
 					this.ui.matches.appendChild(head);
@@ -491,6 +501,13 @@ require(['dojo/_base/kernel', 'dojo/ready'], function (dojo, ready) {
 					this.ui.matches.appendChild(el('li', {
 						class: 'tar-more',
 						text: __('... %d more groups').replace('%d', reply.groups_total - reply.groups.length),
+					}));
+				}
+
+				if (reply.single_groups) {
+					this.ui.matches.appendChild(el('li', {
+						class: 'tar-more',
+						text: __('%d titles that match alone are not shown').replace('%d', reply.single_groups),
 					}));
 				}
 			},
