@@ -69,6 +69,10 @@ The regex builder has a test on real titles:
 node tests/regex_test.mjs
 ```
 
+## License
+
+GPL-3.0, the same license as Tiny Tiny RSS. See `LICENSE`.
+
 ## Files
 
 - `init.php`: the plugin class `Title_Autoread`. It adds the article button and serves the handler methods `info`, `preview`, `markRead` and `addRule`.
