@@ -50,11 +50,16 @@ A feed of GitHub releases can bring many nightly or preview builds with no text.
 
 ## Install
 
-1. Copy `init.php`, `title_autoread.js` and `title_autoread.css` into `plugins.local/title_autoread/` of your tt-rss installation. The folder name must be `title_autoread`.
+1. Clone this repository into `plugins.local/title_autoread` of your tt-rss installation. The folder name must be `title_autoread`:
+
+   ```bash
+   git clone https://github.com/ALERTua/ttrss_title_autoread.git plugins.local/title_autoread
+   ```
+
 2. In tt-rss, open Preferences, then Plugins. Select `title_autoread` in the list of user plugins, and save.
 3. Reload the page.
 
-Some installations run `git reset --hard` or `git pull` in each plugin folder that has `.git`. For such an installation, copy the three files and not a clone of this repository.
+To update the plugin, run `git pull` in that folder. A script that runs `git pull` in each plugin folder updates it too. You can also copy only `init.php`, `title_autoread.js` and `title_autoread.css` into the folder. tt-rss needs no other file.
 
 ## Tests
 
