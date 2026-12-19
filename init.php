@@ -21,7 +21,8 @@ class Title_Autoread extends Plugin {
 	private $host;
 
 	function about() {
-		return [1.0,
+		// tt-rss takes a float: 0.1 is the release tag v0.1.0
+		return [0.1,
 			"Mute a release line of a feed from the article: title regex, live preview, mark as read, auto-read filter",
 			"ALERTua"];
 	}
