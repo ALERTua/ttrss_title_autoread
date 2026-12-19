@@ -124,9 +124,11 @@
 	white-space: nowrap;
 }
 
+/* break at spaces first; a long part without spaces still breaks to fit */
 #title-autoread-panel code {
 	font-family: monospace;
-	word-break: break-all;
+	word-break: normal;
+	overflow-wrap: anywhere;
 }
 
 #title-autoread-panel .tar-filter {
