@@ -73,6 +73,8 @@ The regex builder and the templates have a test on real titles:
 node tests/regex_test.mjs
 ```
 
+GitHub Actions runs this test, `node --check` and `php -l` on each push and pull request.
+
 ## License
 
 GPL-3.0, the same license as Tiny Tiny RSS. See `LICENSE`.

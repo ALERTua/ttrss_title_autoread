@@ -14,6 +14,7 @@ Read `.claude/memory/MEMORY.md` before you start. It links the design decisions 
 - `title_autoread.js`: the panel, the regex builder, the templates, the highlight and the undo.
 - `title_autoread.css`: the look of the panel and of the highlighted rows.
 - `tests/regex_test.mjs`: the test of the regex builder and of the templates. It loads the helper functions from `title_autoread.js`.
+- `.github/workflows/checks.yml`: the checks of each push and pull request, and the weekly check of the lockfile of the actions. `.github/workflows/actions.lock` keeps the commit of each action.
 - `.claude/memory/`: the project memory. Git tracks it, and `CLAUDE.md` imports its index.
 - `plans/`: the plans. Git ignores this folder.
 
@@ -22,6 +23,8 @@ Read `.claude/memory/MEMORY.md` before you start. It links the design decisions 
 - Run `node tests/regex_test.mjs` after each change of the regex builder or of the templates.
 - Run `node --check title_autoread.js` after each change of the JavaScript file.
 - Run `php -l init.php` after each change of the PHP file. If no local PHP exists, run it in a tt-rss container.
+- After each change of a `uses:` line of a workflow, run `gh actions-lock`, then `gh actions-lock --verify`. Never edit `actions.lock` by hand.
+- Run `zizmor` and `actionlint` on each changed workflow.
 
 ## Code style
 
