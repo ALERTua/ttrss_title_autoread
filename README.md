@@ -4,15 +4,22 @@ A plugin for [Tiny Tiny RSS](https://github.com/tt-rss/tt-rss) that silences a l
 
 A feed of GitHub releases can bring many nightly or preview builds with no text. The filter editor of tt-rss can mark them as read. But you must open the preferences and write a regular expression (regex) for each line of builds. This plugin moves that work into the article view. You open a nightly build, click one button, check the matches, and add the rule.
 
+![The panel next to the headline list. The list highlights the nightly builds that the regex matches.](docs/overview.png)
+
 ## How it works
 
 1. Open an article that you do not want to see again, for example `lklynet released v3.4.2-nightly.20261219.1574 at lklynet/aurral`.
-2. Click the filter icon in the article header, next to the tags.
+2. Click the filter icon in the article header, next to the tags:
+
+   ![The filter icon at the right end of the article header.](docs/button.png)
+
 3. A panel opens with a regex that the plugin built from the title: `^lklynet released v\d+\.\d+\.\d+-nightly\.\d+\.\d+ at lklynet/aurral$`.
 4. If necessary, change the regex. Half a second after your last key press, the headline list highlights the matching articles. The panel shows how many articles of the feed match, and how many of them are unread.
 5. Click "Mark as read" to mark the unread matches as read and keep the filters as they are. Or click "Add to filter" to add the regex to the auto-read filter of the feed.
 
 ## The panel
+
+![The panel: the article title, the regex, the groups of matches, the templates and the rules of the filter.](docs/panel.png)
 
 - The title of the article is selectable text. "Use as regex" builds the regex from it again.
 - The regex builder escapes the title and changes each run of digits into `\d+`. The " at owner/repo" part of a GitHub release title stays literal, so `t3code` does not become `t\d+code`.
