@@ -1,0 +1,187 @@
+#headlines-frame [data-title-autoread="match"] {
+	box-shadow: inset 4px 0 0 #f0a020;
+	background-image: linear-gradient(rgba(240, 160, 32, 0.22), rgba(240, 160, 32, 0.22)) !important;
+}
+
+#title-autoread-panel {
+	position: fixed;
+	top: 90px;
+	right: 24px;
+	width: 560px;
+	max-width: calc(100vw - 20px);
+	max-height: calc(100vh - 40px);
+	display: flex;
+	flex-direction: column;
+	z-index: 900;
+	border: 1px solid rgba(128, 128, 128, 0.5);
+	border-radius: 6px;
+	box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+	font-size: 13px;
+}
+
+#title-autoread-panel .tar-header {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 8px;
+	cursor: move;
+	user-select: none;
+	border-bottom: 1px solid rgba(128, 128, 128, 0.4);
+	background: rgba(128, 128, 128, 0.15);
+	font-weight: bold;
+}
+
+#title-autoread-panel .tar-feed {
+	flex: 1;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#title-autoread-panel .tar-close {
+	cursor: pointer;
+}
+
+#title-autoread-panel .tar-body {
+	padding: 8px 10px 10px;
+	overflow: auto;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+#title-autoread-panel label {
+	opacity: 0.75;
+	font-size: 12px;
+}
+
+#title-autoread-panel .tar-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+#title-autoread-panel .tar-title {
+	user-select: text;
+	padding: 4px 6px;
+	border-radius: 3px;
+	background: rgba(128, 128, 128, 0.12);
+	word-break: break-word;
+}
+
+#title-autoread-panel .tar-regex {
+	width: 100%;
+	box-sizing: border-box;
+	padding: 5px 6px;
+	font-family: monospace;
+	font-size: 13px;
+	color: inherit;
+	background: rgba(128, 128, 128, 0.12);
+	border: 1px solid rgba(128, 128, 128, 0.5);
+	border-radius: 3px;
+}
+
+#title-autoread-panel .tar-status {
+	min-height: 1.3em;
+}
+
+#title-autoread-panel .tar-status.error {
+	color: #e05050;
+}
+
+#title-autoread-panel ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+#title-autoread-panel .tar-templates {
+	max-height: 180px;
+	overflow: auto;
+	border: 1px solid rgba(128, 128, 128, 0.3);
+	border-radius: 3px;
+}
+
+#title-autoread-panel .tar-templates li {
+	display: flex;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 3px 6px;
+	cursor: pointer;
+}
+
+#title-autoread-panel .tar-templates li:hover {
+	background: rgba(240, 160, 32, 0.2);
+}
+
+#title-autoread-panel .tar-templates li.disabled {
+	opacity: 0.4;
+	cursor: not-allowed;
+}
+
+#title-autoread-panel .tar-templates li span {
+	opacity: 0.7;
+	white-space: nowrap;
+}
+
+#title-autoread-panel code {
+	font-family: monospace;
+	word-break: break-all;
+}
+
+#title-autoread-panel .tar-filter {
+	font-size: 12px;
+}
+
+#title-autoread-panel .tar-rules {
+	max-height: 90px;
+	overflow: auto;
+	opacity: 0.8;
+}
+
+#title-autoread-panel .tar-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+#title-autoread-panel .tar-check {
+	opacity: 1;
+	cursor: pointer;
+}
+
+#title-autoread-panel .tar-buttons {
+	display: flex;
+	gap: 6px;
+}
+
+#title-autoread-panel button {
+	padding: 4px 10px;
+	color: inherit;
+	background: rgba(128, 128, 128, 0.18);
+	border: 1px solid rgba(128, 128, 128, 0.55);
+	border-radius: 3px;
+	cursor: pointer;
+}
+
+#title-autoread-panel button:hover {
+	background: rgba(128, 128, 128, 0.3);
+}
+
+#title-autoread-panel button.tar-primary {
+	background: #2a6fb0;
+	border-color: #2a6fb0;
+	color: #fff;
+}
+
+#title-autoread-panel button:disabled {
+	opacity: 0.5;
+	cursor: wait;
+}
+
+#title-autoread-panel button.tar-small {
+	padding: 1px 6px;
+	font-size: 11px;
+}

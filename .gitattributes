@@ -1,0 +1,32 @@
+# The repository and each working tree keep LF line ends, whatever the editor or the OS.
+* text=auto eol=lf
+
+# Source and configuration files: LF, so that a new tool cannot bring CRLF.
+*.php text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.css text eol=lf
+*.sh text eol=lf
+*.json text eol=lf
+*.py text eol=lf
+*.pyw text eol=lf
+*.md text eol=lf
+*.toml text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.lock text eol=lf
+Justfile text eol=lf
+.env.example text eol=lf
+
+# cmd.exe can read a bare LF incorrectly.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Binary files: git keeps their bytes and does not diff them.
+*.png binary
+*.ico binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.pdf binary
+*.exe binary

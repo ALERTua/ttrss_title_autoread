@@ -1,0 +1,14 @@
+# plans of the agents
+plans/
+
+# the agent folder: git tracks only the project memory
+.claude/*
+!.claude/memory/
+
+# IDE
+.idea
+.vscode
+
+# OS
+.DS_Store
+Thumbs.db

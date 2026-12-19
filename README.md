@@ -1,0 +1,71 @@
+# title_autoread
+
+A plugin for [Tiny Tiny RSS](https://github.com/tt-rss/tt-rss) that silences a line of articles from the article itself.
+
+A feed of GitHub releases can bring many nightly or preview builds with no text. The filter editor of tt-rss can mark them as read. But you must open the preferences and write a regular expression (regex) for each line of builds. This plugin moves that work into the article view. You open a nightly build, click one button, check the matches, and add the rule.
+
+## How it works
+
+1. Open an article that you do not want to see again, for example `lklynet released v3.4.2-nightly.20261219.1574 at lklynet/aurral`.
+2. Click the filter icon in the article header, next to the tags.
+3. A panel opens with a regex that the plugin built from the title: `^lklynet released v\d+\.\d+\.\d+-nightly\.\d+\.\d+ at lklynet/aurral$`.
+4. If necessary, change the regex. Half a second after your last key press, the headline list highlights the matching articles. The panel shows how many articles of the feed match, and how many of them are unread.
+5. Click "Mark as read" to mark the unread matches as read and keep the filters as they are. Or click "Add to filter" to add the regex to the auto-read filter of the feed.
+
+## The panel
+
+- The title of the article is selectable text. "Use as regex" builds the regex from it again.
+- The regex builder escapes the title and changes each run of digits into `\d+`. The " at owner/repo" part of a GitHub release title stays literal, so `t3code` does not become `t\d+code`.
+- The server checks the regex with the same code that the tt-rss filters use. Thus the preview shows exactly the articles that the filter will catch. An invalid regex shows the error of PCRE (the regex engine of PHP).
+- During a scroll, the list loads more rows, and the highlight stays on them.
+- The templates column gives common patterns. A click inserts a template at the cursor or replaces the selected text. `<repo>` in a template becomes the repository of the current title:
+
+  | Template | Regex |
+  |---|---|
+  | nightly of this repo | `^.* released v\S+-nightly\.\S+ at <repo>$` |
+  | preview of this repo | `^.* released v\S+-preview\.\S+ at <repo>$` |
+  | dev build of this repo | `^.* released v\S+\.dev\d+ at <repo>$` |
+  | each release of this repo | `^.* released .* at <repo>$` |
+  | pre-release word, any repo | `-(nightly\|preview\|alpha\|beta\|rc\|dev)\b` |
+  | date stamp (8 digits) | `\d{8}` |
+  | digits | `\d+` |
+  | any text | `.*` |
+
+- The panel is not modal. You can select and copy titles in the headline list and in the article while it is open.
+- A change of the article or of the feed does not close the panel. The panel keeps its feed, and its buttons always act on that feed. Only a click on the filter icon of another article loads a new title.
+- Drag the panel by its title bar. It keeps its position.
+
+## The filter
+
+- "Add to filter" adds the regex as a title rule to the filter that the plugin created for the feed. If no such filter exists, the plugin creates `[auto-read] <feed title>`, with "match any rule" and the action "Mark as read".
+- The plugin never changes a filter that you made by hand.
+- A tt-rss filter acts only on new articles. The checkbox "Also mark the current matches as read" also marks the articles that are already in the feed. It is on by default.
+- The plugin does not add the same rule two times.
+- You can edit, disable or delete the filter in Preferences, Filters. If you delete it, the next "Add to filter" creates a new one.
+
+## Requirements
+
+- Tiny Tiny RSS from the [tt-rss/tt-rss](https://github.com/tt-rss/tt-rss) repository. The plugin uses plugin API version 2. It was tested on commit `22b127e` (2026-12-17).
+- PostgreSQL. The plugin creates a filter with `INSERT ... RETURNING`, as tt-rss itself does.
+
+## Install
+
+1. Copy `init.php`, `title_autoread.js` and `title_autoread.css` into `plugins.local/title_autoread/` of your tt-rss installation. The folder name must be `title_autoread`.
+2. In tt-rss, open Preferences, then Plugins. Select `title_autoread` in the list of user plugins, and save.
+3. Reload the page.
+
+Some installations run `git reset --hard` or `git pull` in each plugin folder that has `.git`. For such an installation, copy the three files and not a clone of this repository.
+
+## Tests
+
+The regex builder has a test on real titles:
+
+```bash
+node tests/regex_test.mjs
+```
+
+## Files
+
+- `init.php`: the plugin class `Title_Autoread`. It adds the article button and serves the handler methods `info`, `preview`, `markRead` and `addRule`.
+- `title_autoread.js`: the panel, the regex builder, the templates and the highlight.
+- `title_autoread.css`: the look of the panel and of the highlighted rows.

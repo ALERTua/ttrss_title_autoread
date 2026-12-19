@@ -1,0 +1,39 @@
+---
+name: design
+description: "Read this file before you change how the plugin finds or writes a filter, checks a regex, builds a regex from a title, or shows the panel."
+metadata:
+  type: project
+---
+
+## The filter that the plugin owns
+
+- The plugin adds rules only to a filter that it created itself. It never adds a rule to a filter that the user made by hand, also when that filter has the same feed and the same action. The user decided this scope.
+- The plugin storage keeps the map "feed id to filter id" under the key `filters`. `Title_Autoread::_own_filter_id` reads the map and makes sure that the filter still exists for the current user. If the filter is gone, it removes the entry, and the next "Add to filter" creates a new filter.
+- A new filter gets the title `[auto-read] <feed title>`, `match_any_rule = true`, `enabled = true` and one action `catchup` (action id 2). Each rule has the type title (filter type 1) and `match_on = ["<feed id>"]`, with the feed id as a string. The filter editor of tt-rss writes `match_on` in the same form.
+- The plugin does not add a rule that the filter already has with the same regex, type and feed.
+
+## The check of a regex
+
+- The server checks the regex, not the browser. `Title_Autoread::_matches` calls `RSSUtils::eval_article_filters` with a filter of one rule, as the "Test" button of the filter editor does. Thus the preview gives the same matches as the filter. A JavaScript `RegExp` and PCRE accept different syntax, so a browser check can differ from the filter.
+- The check reads each title of the feed, not only the rows that the headline list shows. A feed of about 6000 titles takes about 50 ms.
+- The front end sends the check 500 ms after the last change of the regex field. Each check has a sequence number, and the panel drops a reply that is older than the last check.
+
+## The panel
+
+- The panel is a child of `document.body`. tt-rss replaces the content of the article pane `content-insert` at each change of the article, and the `innerHTML` of `headlines-frame` at each change of the feed. A panel inside them disappears.
+- The panel is not modal. `fox.SingleUseDialog` extends `dijit.Dialog`, which is modal, so the plugin draws its own box. The user can select and copy titles while the panel is open.
+- The panel keeps the feed that it was opened for. "Mark as read" and "Add to filter" act on that feed, also when the headline list shows another feed or a category. Only a click on the plugin button of another article changes the feed of the panel.
+- The panel takes its colors from the computed background of the page, because tt-rss themes have no CSS variables.
+
+## The regex from a title
+
+- The builder escapes each special character of a regex, except `/`. tt-rss escapes `/` itself, and a second escape breaks the pattern (see `tt-rss-traps.md`).
+- Each run of digits becomes `\d+`. The tail ` at owner/repo` of a GitHub release title stays literal, because digits in a repository name are part of the name, for example `t3code`.
+- The result has the anchors `^` and `$`.
+- `tests/regex_test.mjs` loads the builder functions from `title_autoread.js` by their position between `function escapeRegex` and `function el(`. Keep the helper functions in that block.
+
+## Rejected alternatives
+
+- A check of the regex in the browser: rejected, because JavaScript and PCRE differ, and the browser has only the loaded rows.
+- One rule with all regexes joined by `|`: rejected. One rule for each regex keeps each rule readable and removable in the filter editor.
+- A filter title prefix as the only mark of the plugin filter: rejected, because the user can rename a filter. The storage map is the mark, and the prefix only helps a person.
