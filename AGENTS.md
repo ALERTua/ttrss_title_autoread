@@ -10,10 +10,10 @@ Read `.claude/memory/MEMORY.md` before you start. It links the design decisions 
 
 ## Repository layout
 
-- `init.php`: the plugin class `Title_Autoread`. It adds the article button and serves the handler methods `info`, `preview`, `markRead` and `addRule`.
-- `title_autoread.js`: the panel, the regex builder, the templates and the highlight.
+- `init.php`: the plugin class `Title_Autoread`. It adds the article button and serves the handler methods `info`, `preview`, `markRead`, `addRule` and `removeRule`.
+- `title_autoread.js`: the panel, the regex builder, the templates, the highlight and the undo.
 - `title_autoread.css`: the look of the panel and of the highlighted rows.
-- `tests/regex_test.mjs`: the test of the regex builder.
+- `tests/regex_test.mjs`: the test of the regex builder and of the templates. It loads the helper functions from `title_autoread.js`.
 - `.claude/memory/`: the project memory. Git tracks it, and `CLAUDE.md` imports its index.
 - `plans/`: the plans. Git ignores this folder.
 

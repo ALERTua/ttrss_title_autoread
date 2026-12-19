@@ -7,17 +7,25 @@ require(['dojo/_base/kernel', 'dojo/ready'], function (dojo, ready) {
 		const DEBOUNCE_MS = 500;
 		const POS_KEY = 'title_autoread.panel_pos';
 
-		// <repo> becomes the escaped owner/repo of the current title
+		// <repo> becomes the escaped owner/repo of the current title,
+		// <component> the escaped "name" of a "released name@version" title
 		const TEMPLATES = [
 			{name: 'nightly of this repo', regex: '^.* released v\\S+-nightly\\.\\S+ at <repo>$'},
 			{name: 'preview of this repo', regex: '^.* released v\\S+-preview\\.\\S+ at <repo>$'},
 			{name: 'dev build of this repo', regex: '^.* released v\\S+\\.dev\\d+ at <repo>$'},
 			{name: 'each release of this repo', regex: '^.* released .* at <repo>$'},
+			{name: 'this component of this repo', regex: '^.* released <component>@.* at <repo>$'},
+			{name: 'each component except this one', regex: '^.* released (?!<component>@)\\S+@.* at <repo>$'},
 			{name: 'pre-release word, any repo', regex: '-(nightly|preview|alpha|beta|rc|dev)\\b'},
 			{name: 'date stamp (8 digits)', regex: '\\d{8}'},
 			{name: 'digits', regex: '\\d+'},
 			{name: 'any text', regex: '.*'},
 		];
+
+		const PLACEHOLDER_HINTS = {
+			'<repo>': 'The title has no "at owner/repo" part',
+			'<component>': 'The title has no "released name@version" part',
+		};
 
 		function escapeRegex(text) {
 			// "/" stays as is: tt-rss escapes it itself (RSSUtils::eval_article_filters)
@@ -29,6 +37,12 @@ require(['dojo/_base/kernel', 'dojo/ready'], function (dojo, ready) {
 			return m ? m[1] : null;
 		}
 
+		// "fluxerapp released fluxer-admin@2026.1219.32200 at ..." gives "fluxer-admin"
+		function componentOfTitle(title) {
+			const m = title.match(/^\S+ released ([^\s@]+)@\S+ at /);
+			return m ? m[1] : null;
+		}
+
 		// digit runs become \d+, but the " at owner/repo" tail stays literal (t3code is a name, not a version)
 		function regexFromTitle(title) {
 			const repo = repoOfTitle(title);
@@ -36,6 +50,24 @@ require(['dojo/_base/kernel', 'dojo/ready'], function (dojo, ready) {
 			const head = title.substring(0, title.length - tail.length);
 
 			return '^' + escapeRegex(head).replace(/\d+/g, '\\d+') + escapeRegex(tail) + '$';
+		}
+
+		// fills <repo> and <component>; gives {missing} when the title lacks a value that the template needs
+		function fillTemplate(template, title) {
+			const values = {'<repo>': repoOfTitle(title), '<component>': componentOfTitle(title)};
+			let regex = template;
+
+			for (const [placeholder, value] of Object.entries(values)) {
+				if (!regex.includes(placeholder))
+					continue;
+
+				if (!value)
+					return {regex: template, missing: placeholder};
+
+				regex = regex.split(placeholder).join(escapeRegex(value));
+			}
+
+			return {regex: regex, missing: null};
 		}
 
 		function el(tag, attrs = {}, children = []) {
@@ -65,6 +97,7 @@ require(['dojo/_base/kernel', 'dojo/ready'], function (dojo, ready) {
 			},
 			_timer: null,
 			_seq: 0,
+			_undo: null,
 
 			open: function (article_id) {
 				if (!this.panel)
@@ -72,6 +105,7 @@ require(['dojo/_base/kernel', 'dojo/ready'], function (dojo, ready) {
 
 				this.panel.style.display = '';
 				this._status(__('Loading...'));
+				this._clearUndo();
 
 				xhr.json('backend.php', App.getPhArgs(PLUGIN, 'info', {id: article_id}), (reply) => {
 					if (reply.failure) {
@@ -106,6 +140,7 @@ require(['dojo/_base/kernel', 'dojo/ready'], function (dojo, ready) {
 				window.clearTimeout(this._timer);
 				this._seq++;
 				this.state.matches = new Set();
+				this._clearUndo();
 				this.highlight();
 			},
 
@@ -125,6 +160,14 @@ require(['dojo/_base/kernel', 'dojo/ready'], function (dojo, ready) {
 				this.ui.status = el('div', {class: 'tar-status'});
 				this.ui.templates = el('ul', {class: 'tar-templates'});
 				this.ui.filter = el('div', {class: 'tar-filter'});
+				this.ui.undo_text = el('span');
+				this.ui.undo = el('div', {class: 'tar-undo', style: 'display: none'}, [
+					this.ui.undo_text,
+					el('button', {
+						type: 'button', class: 'tar-small', text: __('Undo'),
+						onclick: () => this._runUndo(),
+					}),
+				]);
 				this.ui.mark_existing = el('input', {type: 'checkbox', id: 'tar-mark-existing'});
 				this.ui.mark_existing.checked = true;
 				this.ui.btn_read = el('button', {
@@ -174,6 +217,7 @@ require(['dojo/_base/kernel', 'dojo/ready'], function (dojo, ready) {
 							]),
 							el('div', {class: 'tar-buttons'}, [this.ui.btn_read, this.ui.btn_add]),
 						]),
+						this.ui.undo,
 					]),
 				]);
 
@@ -252,22 +296,18 @@ require(['dojo/_base/kernel', 'dojo/ready'], function (dojo, ready) {
 			},
 
 			_renderTemplates: function () {
-				const repo = repoOfTitle(this.state.title);
-
 				this.ui.templates.innerHTML = '';
 
 				TEMPLATES.forEach((t) => {
-					const needs_repo = t.regex.includes('<repo>');
-					const regex = needs_repo && repo ? t.regex.replace('<repo>', escapeRegex(repo)) : t.regex;
-					const disabled = needs_repo && !repo;
+					const {regex, missing} = fillTemplate(t.regex, this.state.title);
 
 					const item = el('li', {
-						class: disabled ? 'disabled' : '',
-						title: disabled ? __('The title has no "at owner/repo" part') : __('Insert at the cursor'),
+						class: missing ? 'disabled' : '',
+						title: missing ? __(PLACEHOLDER_HINTS[missing]) : __('Insert at the cursor'),
 						// mousedown keeps the cursor and the selection of the regex field
 						onmousedown: (e) => e.preventDefault(),
 						onclick: () => {
-							if (!disabled)
+							if (!missing)
 								this._insert(regex);
 						},
 					}, [
@@ -307,8 +347,28 @@ require(['dojo/_base/kernel', 'dojo/ready'], function (dojo, ready) {
 						+ (f.enabled ? '' : ' ' + __('(disabled)')),
 				}));
 
-				this.ui.filter.appendChild(el('ul', {class: 'tar-rules'},
-					f.rules.map((r) => el('li', {}, [el('code', {text: r})]))));
+				this.ui.filter.appendChild(el('div', {
+					class: 'tar-hint',
+					text: __('Matches in the feed and the last match. A click on a rule loads it into the regex field.'),
+				}));
+
+				this.ui.filter.appendChild(el('ul', {class: 'tar-rules'}, f.rules.map((r) => el('li', {}, [
+					el('code', {
+						text: r.reg_exp, title: __('Load into the regex field'),
+						onclick: () => {
+							this.ui.regex.value = r.reg_exp;
+							this._schedule(0);
+						},
+					}),
+					el('span', {
+						class: 'tar-count' + (r.matches === 0 ? ' tar-dead' : ''),
+						text: r.matches + (r.last_match ? ' · ' + r.last_match : ''),
+					}),
+					el('i', {
+						class: 'material-icons tar-delete', text: 'delete', title: __('Delete this rule'),
+						onclick: () => this.removeRule(r),
+					}),
+				]))));
 			},
 
 			_schedule: function (delay = DEBOUNCE_MS) {
@@ -371,23 +431,56 @@ require(['dojo/_base/kernel', 'dojo/ready'], function (dojo, ready) {
 				});
 			},
 
-			// marks the loaded rows as read without a second request from the row observer
-			_markRowsRead: function (ids) {
+			// changes the loaded rows without a second request from the row observer
+			_setRowsUnread: function (ids, unread) {
 				ids.forEach((id) => {
 					const hl = Headlines.headlines[id];
 
 					if (hl)
-						hl.unread = false;
+						hl.unread = unread;
 
 					const row = document.getElementById(`RROW-${id}`);
 
 					if (row)
-						row.classList.remove('Unread');
+						row.classList.toggle('Unread', unread);
 				});
+			},
+
+			// the same request that tt-rss sends when the user marks a row as unread
+			_markUnread: function (ids) {
+				if (!ids.length)
+					return Promise.resolve();
+
+				return xhr.json('backend.php', {op: 'RPC', method: 'catchupSelected', 'ids[]': ids, cmode: 1})
+					.then(() => this._setRowsUnread(ids, true));
+			},
+
+			// one step of undo: the last "Mark as read" or "Add to filter" of this panel
+			_offerUndo: function (text, action) {
+				this._undo = action;
+				this.ui.undo_text.textContent = text;
+				this.ui.undo.style.display = '';
+			},
+
+			_clearUndo: function () {
+				this._undo = null;
+
+				if (this.ui.undo)
+					this.ui.undo.style.display = 'none';
+			},
+
+			_runUndo: function () {
+				const action = this._undo;
+
+				this._clearUndo();
+
+				if (action)
+					action().then(() => this._check());
 			},
 
 			markRead: function () {
 				this._setBusy(true);
+				this._clearUndo();
 
 				xhr.json('backend.php', App.getPhArgs(PLUGIN, 'markRead', this._params()), (reply) => {
 					this._setBusy(false);
@@ -397,14 +490,21 @@ require(['dojo/_base/kernel', 'dojo/ready'], function (dojo, ready) {
 						return;
 					}
 
-					this._markRowsRead(reply.marked_ids);
-					Notify.info(__('Marked as read: %d').replace('%d', reply.marked_ids.length));
+					const ids = reply.marked_ids;
+
+					this._setRowsUnread(ids, false);
 					this._check();
+
+					if (ids.length)
+						this._offerUndo(__('Marked as read: %d').replace('%d', ids.length), () => this._markUnread(ids));
+					else
+						Notify.info(__('No unread matches.'));
 				}, () => this._setBusy(false));
 			},
 
 			addRule: function () {
 				this._setBusy(true);
+				this._clearUndo();
 
 				const params = this._params({mark_existing: this.ui.mark_existing.checked ? '1' : '0'});
 
@@ -416,21 +516,53 @@ require(['dojo/_base/kernel', 'dojo/ready'], function (dojo, ready) {
 						return;
 					}
 
+					const ids = reply.marked_ids;
+
 					this.state.filter = reply.filter;
 					this._renderFilter();
-					this._markRowsRead(reply.marked_ids);
+					this._setRowsUnread(ids, false);
+					this._check();
 
 					let msg = reply.duplicate ? __('The filter already has this rule.') : __('Rule added.');
 
 					if (reply.created)
 						msg += ' ' + __('New filter: "%s".').replace('%s', reply.filter.title);
 
-					if (reply.marked_ids.length)
-						msg += ' ' + __('Marked as read: %d').replace('%d', reply.marked_ids.length);
+					if (ids.length)
+						msg += ' ' + __('Marked as read: %d').replace('%d', ids.length);
 
-					Notify.info(msg);
-					this._check();
+					// a duplicate rule was there before: the undo only marks the articles unread again
+					this._offerUndo(msg, () => {
+						const steps = [this._markUnread(ids)];
+
+						if (!reply.duplicate)
+							steps.push(this._removeRuleRequest(reply.rule_id, reply.created));
+
+						return Promise.all(steps);
+					});
 				}, () => this._setBusy(false));
+			},
+
+			_removeRuleRequest: function (rule_id, drop_empty_filter) {
+				const params = {feed_id: this.state.feed_id, rule_id: rule_id, drop_empty_filter: drop_empty_filter ? '1' : '0'};
+
+				return xhr.json('backend.php', App.getPhArgs(PLUGIN, 'removeRule', params)).then((reply) => {
+					if (reply.failure) {
+						this._status(reply.failure, true);
+						return;
+					}
+
+					this.state.filter = reply.filter;
+					this._renderFilter();
+				});
+			},
+
+			removeRule: function (rule) {
+				if (!confirm(__('Delete this rule of the filter?') + '\n\n' + rule.reg_exp))
+					return;
+
+				this._clearUndo();
+				this._removeRuleRequest(rule.id, false);
 			},
 		};
 

@@ -14,8 +14,8 @@ const end = src.indexOf('function el(');
 if (start < 0 || end < 0)
 	throw new Error('helper functions not found in title_autoread.js');
 
-const {regexFromTitle, repoOfTitle} =
-	new Function(src.substring(start, end) + '; return {regexFromTitle, repoOfTitle};')();
+const {regexFromTitle, repoOfTitle, componentOfTitle, fillTemplate} = new Function(
+	src.substring(start, end) + '; return {regexFromTitle, repoOfTitle, componentOfTitle, fillTemplate};')();
 
 const cases = [
 	{
@@ -75,6 +75,43 @@ if (!nightly.test('lklynet released v3.4.3-nightly.20261220.1600 at lklynet/aurr
 if (nightly.test('lklynet released v3.4.3 at lklynet/aurral')) {
 	failed++;
 	console.log('FAIL a stable release matches');
+}
+
+// templates with <component>: the component part of a "released name@version" title
+const fluxer = 'fluxerapp released fluxer-admin@2026.1219.32200 at fluxerapp/fluxer';
+const others = [
+	'fluxerapp released fluxer-api@2026.1218.144430 at fluxerapp/fluxer',
+	'fluxerapp released fluxer-desktop-stable@2026.1218.170233 at fluxerapp/fluxer',
+];
+
+if (componentOfTitle(fluxer) !== 'fluxer-admin') {
+	failed++;
+	console.log(`FAIL component of ${fluxer}: ${componentOfTitle(fluxer)}`);
+}
+
+if (componentOfTitle(cases[0].title) !== null) {
+	failed++;
+	console.log('FAIL a title without name@version has a component');
+}
+
+const same = fillTemplate('^.* released <component>@.* at <repo>$', fluxer);
+const except = fillTemplate('^.* released (?!<component>@)\\S+@.* at <repo>$', fluxer);
+const sameRe = new RegExp(same.regex, 'iu');
+const exceptRe = new RegExp(except.regex, 'iu');
+
+if (same.missing || !sameRe.test(fluxer) || others.some((t) => sameRe.test(t))) {
+	failed++;
+	console.log(`FAIL template "this component": ${same.regex}`);
+}
+
+if (except.missing || exceptRe.test(fluxer) || !others.every((t) => exceptRe.test(t))) {
+	failed++;
+	console.log(`FAIL template "each component except this one": ${except.regex}`);
+}
+
+if (fillTemplate('^.* released <component>@.* at <repo>$', cases[0].title).missing !== '<component>') {
+	failed++;
+	console.log('FAIL a template with <component> is not disabled for a title without a component');
 }
 
 console.log(failed ? `${failed} failed` : 'all passed');

@@ -11,6 +11,14 @@ metadata:
 - The plugin storage keeps the map "feed id to filter id" under the key `filters`. `Title_Autoread::_own_filter_id` reads the map and makes sure that the filter still exists for the current user. If the filter is gone, it removes the entry, and the next "Add to filter" creates a new filter.
 - A new filter gets the title `[auto-read] <feed title>`, `match_any_rule = true`, `enabled = true` and one action `catchup` (action id 2). Each rule has the type title (filter type 1) and `match_on = ["<feed id>"]`, with the feed id as a string. The filter editor of tt-rss writes `match_on` in the same form.
 - The plugin does not add a rule that the filter already has with the same regex, type and feed.
+- `removeRule` deletes a rule only when the rule belongs to the plugin filter of the feed. Its `DELETE` has `filter_id` in the `WHERE` part, so a rule id of another filter deletes nothing.
+- `_rule_stats` tests each rule alone on each title of the feed, newest first, so the first match of a rule gives its last match date. Four rules on about 6000 titles take about 75 ms in `info`.
+
+## The undo
+
+- The undo keeps one step: the last "Mark as read" or "Add to filter" of the panel. A new action, a new article in the panel and the close of the panel clear it.
+- The undo of a mark sends the tt-rss RPC `catchupSelected` with `cmode: 1` for the same ids, the request that tt-rss sends when the user marks a row as unread.
+- The undo of "Add to filter" marks the same ids as unread and calls `removeRule` for the added rule. When the same action created the filter, it sends `drop_empty_filter=1`, and the server deletes the filter and its storage entry if no rule stays. When the rule was a duplicate, the undo leaves the rule.
 
 ## The check of a regex
 
@@ -31,6 +39,7 @@ metadata:
 - Each run of digits becomes `\d+`. The tail ` at owner/repo` of a GitHub release title stays literal, because digits in a repository name are part of the name, for example `t3code`.
 - The result has the anchors `^` and `$`.
 - `tests/regex_test.mjs` loads the builder functions from `title_autoread.js` by their position between `function escapeRegex` and `function el(`. Keep the helper functions in that block.
+- `fillTemplate` fills `<repo>` and `<component>`. `<component>` is the name before `@` in a title of the form `owner released name@version at owner/repo`. The template "each component except this one" uses a PCRE negative lookahead `(?!name@)`.
 
 ## Rejected alternatives
 

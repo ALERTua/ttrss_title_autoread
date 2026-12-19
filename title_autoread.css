@@ -133,10 +133,59 @@
 	font-size: 12px;
 }
 
+#title-autoread-panel .tar-hint {
+	opacity: 0.65;
+	font-size: 11px;
+}
+
+#title-autoread-panel .tar-rules li {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	padding: 1px 0;
+}
+
+#title-autoread-panel .tar-rules code {
+	flex: 1;
+	cursor: pointer;
+}
+
+#title-autoread-panel .tar-rules code:hover {
+	text-decoration: underline;
+}
+
+#title-autoread-panel .tar-count {
+	white-space: nowrap;
+	opacity: 0.75;
+}
+
+#title-autoread-panel .tar-count.tar-dead {
+	color: #e0a050;
+	opacity: 1;
+}
+
+#title-autoread-panel .tar-delete {
+	font-size: 16px;
+	cursor: pointer;
+	color: #e05050;
+	align-self: center;
+}
+
+#title-autoread-panel .tar-undo {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 8px;
+	padding: 5px 8px;
+	border: 1px solid #3c8a52;
+	border-radius: 3px;
+	background: rgba(60, 138, 82, 0.25);
+}
+
 #title-autoread-panel .tar-rules {
-	max-height: 90px;
+	max-height: 140px;
 	overflow: auto;
-	opacity: 0.8;
+	opacity: 0.9;
 }
 
 #title-autoread-panel .tar-actions {

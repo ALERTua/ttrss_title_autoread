@@ -18,7 +18,7 @@ A feed of GitHub releases can bring many nightly or preview builds with no text.
 - The regex builder escapes the title and changes each run of digits into `\d+`. The " at owner/repo" part of a GitHub release title stays literal, so `t3code` does not become `t\d+code`.
 - The server checks the regex with the same code that the tt-rss filters use. Thus the preview shows exactly the articles that the filter will catch. An invalid regex shows the error of PCRE (the regex engine of PHP).
 - During a scroll, the list loads more rows, and the highlight stays on them.
-- The templates column gives common patterns. A click inserts a template at the cursor or replaces the selected text. `<repo>` in a template becomes the repository of the current title:
+- The templates column gives common patterns. A click inserts a template at the cursor or replaces the selected text. `<repo>` in a template becomes the repository of the current title. `<component>` becomes the name before `@` in a title such as `fluxerapp released fluxer-admin@2026.1219.32200 at fluxerapp/fluxer`. If the title has no such part, the template is grey:
 
   | Template | Regex |
   |---|---|
@@ -26,6 +26,8 @@ A feed of GitHub releases can bring many nightly or preview builds with no text.
   | preview of this repo | `^.* released v\S+-preview\.\S+ at <repo>$` |
   | dev build of this repo | `^.* released v\S+\.dev\d+ at <repo>$` |
   | each release of this repo | `^.* released .* at <repo>$` |
+  | this component of this repo | `^.* released <component>@.* at <repo>$` |
+  | each component except this one | `^.* released (?!<component>@)\S+@.* at <repo>$` |
   | pre-release word, any repo | `-(nightly\|preview\|alpha\|beta\|rc\|dev)\b` |
   | date stamp (8 digits) | `\d{8}` |
   | digits | `\d+` |
@@ -41,6 +43,8 @@ A feed of GitHub releases can bring many nightly or preview builds with no text.
 - The plugin never changes a filter that you made by hand.
 - A tt-rss filter acts only on new articles. The checkbox "Also mark the current matches as read" also marks the articles that are already in the feed. It is on by default.
 - The plugin does not add the same rule two times.
+- The panel lists the rules of the filter. Each rule shows how many articles of the feed it matches and the date of its newest match. A rule with no match shows in orange. A click on a rule loads it into the regex field, and the bin icon deletes it.
+- After "Mark as read" or "Add to filter", the panel shows an "Undo" button. It marks the same articles as unread again, and it removes the rule that the action added. If the action created the filter, the undo deletes the filter too. Only the last action can be undone.
 - You can edit, disable or delete the filter in Preferences, Filters. If you delete it, the next "Add to filter" creates a new one.
 
 ## Requirements
@@ -63,7 +67,7 @@ To update the plugin, run `git pull` in that folder. A script that runs `git pul
 
 ## Tests
 
-The regex builder has a test on real titles:
+The regex builder and the templates have a test on real titles:
 
 ```bash
 node tests/regex_test.mjs
@@ -75,6 +79,6 @@ GPL-3.0, the same license as Tiny Tiny RSS. See `LICENSE`.
 
 ## Files
 
-- `init.php`: the plugin class `Title_Autoread`. It adds the article button and serves the handler methods `info`, `preview`, `markRead` and `addRule`.
-- `title_autoread.js`: the panel, the regex builder, the templates and the highlight.
+- `init.php`: the plugin class `Title_Autoread`. It adds the article button and serves the handler methods `info`, `preview`, `markRead`, `addRule` and `removeRule`.
+- `title_autoread.js`: the panel, the regex builder, the templates, the highlight and the undo.
 - `title_autoread.css`: the look of the panel and of the highlighted rows.

@@ -131,13 +131,16 @@ class Title_Autoread extends Plugin {
 		$sth = $this->pdo->prepare("SELECT id FROM ttrss_filters2_rules
 			WHERE filter_id = ? AND reg_exp = ? AND filter_type = ? AND match_on = ? AND inverse = false");
 		$sth->execute([$filter_id, $regex, self::FILTER_TYPE_TITLE, $match_on]);
-		$duplicate = (bool) $sth->fetch();
+		$existing = $sth->fetch();
+		$duplicate = (bool) $existing;
+		$rule_id = $duplicate ? (int) $existing['id'] : 0;
 
 		if (!$duplicate) {
 			$sth = $this->pdo->prepare("INSERT INTO ttrss_filters2_rules
 				(filter_id, reg_exp, filter_type, feed_id, cat_id, match_on, inverse)
-				VALUES (?, ?, ?, NULL, NULL, ?, false)");
+				VALUES (?, ?, ?, NULL, NULL, ?, false) RETURNING id");
 			$sth->execute([$filter_id, $regex, self::FILTER_TYPE_TITLE, $match_on]);
+			$rule_id = (int) $sth->fetch()['id'];
 		}
 
 		$this->pdo->commit();
@@ -157,6 +160,57 @@ class Title_Autoread extends Plugin {
 			'marked_ids' => $ids,
 			'created' => $created,
 			'duplicate' => $duplicate,
+			'rule_id' => $rule_id,
+			'filter' => $this->_filter_summary($feed_id),
+		]);
+	}
+
+	/**
+	 * Deletes one rule of the plugin filter of the feed. With drop_empty_filter=1,
+	 * it also deletes that filter when no rule stays: the undo of an "Add to filter"
+	 * that created the filter.
+	 */
+	function removeRule(): void {
+		$feed_id = (int) ($_REQUEST['feed_id'] ?? 0);
+		$rule_id = (int) ($_REQUEST['rule_id'] ?? 0);
+		$drop_empty_filter = ($_REQUEST['drop_empty_filter'] ?? '') === '1';
+
+		$filter_id = $this->_own_filter_id($feed_id);
+
+		if (!$filter_id) {
+			$this->_reply(['failure' => __('This feed has no filter of this plugin.')]);
+			return;
+		}
+
+		// only a rule of the plugin filter: never a rule of a filter that the user made
+		$sth = $this->pdo->prepare("DELETE FROM ttrss_filters2_rules WHERE id = ? AND filter_id = ?");
+		$sth->execute([$rule_id, $filter_id]);
+
+		if ($sth->rowCount() === 0) {
+			$this->_reply(['failure' => __('The filter has no such rule.')]);
+			return;
+		}
+
+		$filter_dropped = false;
+
+		if ($drop_empty_filter) {
+			$sth = $this->pdo->prepare("SELECT count(*) FROM ttrss_filters2_rules WHERE filter_id = ?");
+			$sth->execute([$filter_id]);
+
+			if ((int) $sth->fetchColumn() === 0) {
+				$sth = $this->pdo->prepare("DELETE FROM ttrss_filters2 WHERE id = ? AND owner_uid = ?");
+				$sth->execute([$filter_id, $_SESSION['uid']]);
+
+				$map = $this->host->get_array($this, self::STORAGE_KEY);
+				unset($map[(string) $feed_id]);
+				$this->host->set($this, self::STORAGE_KEY, $map);
+
+				$filter_dropped = true;
+			}
+		}
+
+		$this->_reply([
+			'filter_dropped' => $filter_dropped,
 			'filter' => $this->_filter_summary($feed_id),
 		]);
 	}
@@ -296,7 +350,10 @@ class Title_Autoread extends Plugin {
 		return $filter_id;
 	}
 
-	/** @return array{id: int, title: string, enabled: bool, rules: array<string>}|null */
+	/**
+	 * @return array{id: int, title: string, enabled: bool,
+	 *   rules: array<array{id: int, reg_exp: string, matches: int, last_match: string|null}>}|null
+	 */
 	private function _filter_summary(int $feed_id): ?array {
 		$filter_id = $this->_own_filter_id($feed_id);
 
@@ -307,15 +364,59 @@ class Title_Autoread extends Plugin {
 		$sth->execute([$filter_id]);
 		$filter = $sth->fetch();
 
-		$sth = $this->pdo->prepare("SELECT reg_exp FROM ttrss_filters2_rules WHERE filter_id = ? ORDER BY id");
+		$sth = $this->pdo->prepare("SELECT id, reg_exp FROM ttrss_filters2_rules WHERE filter_id = ? ORDER BY id");
 		$sth->execute([$filter_id]);
+		$rules = $sth->fetchAll();
 
 		return [
 			'id' => $filter_id,
 			'title' => $filter['title'],
 			'enabled' => sql_bool_to_bool($filter['enabled']),
-			'rules' => $sth->fetchAll(PDO::FETCH_COLUMN),
+			'rules' => $this->_rule_stats($feed_id, $rules),
 		];
+	}
+
+	/**
+	 * Counts the titles of the feed that each rule matches, and finds the date of the newest match.
+	 * Each rule is tested alone, with the filter code of tt-rss.
+	 *
+	 * @param array<array{id: int|string, reg_exp: string}> $rules
+	 * @return array<array{id: int, reg_exp: string, matches: int, last_match: string|null}>
+	 */
+	private function _rule_stats(int $feed_id, array $rules): array {
+		$stats = [];
+		$filters = [];
+
+		foreach ($rules as $i => $rule) {
+			$stats[$i] = ['id' => (int) $rule['id'], 'reg_exp' => $rule['reg_exp'], 'matches' => 0, 'last_match' => null];
+			$filters[$i] = [
+				'id' => 0,
+				'match_any_rule' => true,
+				'inverse' => false,
+				'rules' => [['reg_exp' => $rule['reg_exp'], 'type' => 'title', 'inverse' => false]],
+				'actions' => [['type' => 'catchup', 'param' => '']],
+			];
+		}
+
+		if (!$filters)
+			return [];
+
+		// newest first, so the first match of a rule gives its last match date
+		$sth = $this->pdo->prepare("SELECT e.title, e.date_entered
+			FROM ttrss_user_entries ue JOIN ttrss_entries e ON e.id = ue.ref_id
+			WHERE ue.feed_id = ? AND ue.owner_uid = ? ORDER BY e.date_entered DESC");
+		$sth->execute([$feed_id, $_SESSION['uid']]);
+
+		while ($row = $sth->fetch()) {
+			foreach ($filters as $i => $filter) {
+				if (RSSUtils::eval_article_filters([$filter], (string) $row['title'], '', '', '', [])) {
+					$stats[$i]['matches']++;
+					$stats[$i]['last_match'] ??= mb_substr((string) $row['date_entered'], 0, 10);
+				}
+			}
+		}
+
+		return array_values($stats);
 	}
 
 	/** @param array<string, mixed> $data */
