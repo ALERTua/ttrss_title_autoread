@@ -133,6 +133,81 @@
 	font-size: 12px;
 }
 
+#title-autoread-panel .tar-matches-box {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	padding: 6px 8px;
+	border: 1px solid rgba(240, 160, 32, 0.6);
+	border-radius: 4px;
+}
+
+#title-autoread-panel .tar-matches {
+	max-height: 220px;
+	overflow: auto;
+	border: 1px solid rgba(128, 128, 128, 0.3);
+	border-radius: 3px;
+}
+
+#title-autoread-panel .tar-matches li {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	padding: 2px 6px;
+}
+
+#title-autoread-panel .tar-group {
+	cursor: pointer;
+	user-select: none;
+}
+
+#title-autoread-panel .tar-group + .tar-group,
+#title-autoread-panel .tar-more + .tar-group {
+	border-top: 1px solid rgba(128, 128, 128, 0.25);
+}
+
+#title-autoread-panel .tar-group:hover {
+	background: rgba(240, 160, 32, 0.15);
+}
+
+#title-autoread-panel .tar-group code {
+	flex: 1;
+}
+
+#title-autoread-panel .tar-group-count {
+	min-width: 32px;
+	text-align: right;
+	font-weight: bold;
+	color: #f0a020;
+}
+
+#title-autoread-panel .tar-item {
+	padding-left: 46px !important;
+	font-size: 12px;
+}
+
+#title-autoread-panel .tar-item.unread .tar-item-title {
+	font-weight: bold;
+}
+
+#title-autoread-panel .tar-item-title {
+	flex: 1;
+	user-select: text;
+	word-break: break-word;
+}
+
+#title-autoread-panel .tar-date {
+	font-size: 11px;
+	opacity: 0.6;
+	white-space: nowrap;
+}
+
+#title-autoread-panel .tar-more {
+	padding-left: 46px !important;
+	font-size: 11px;
+	opacity: 0.6;
+}
+
 #title-autoread-panel .tar-hint {
 	opacity: 0.65;
 	font-size: 11px;

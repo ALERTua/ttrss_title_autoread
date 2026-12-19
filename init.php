@@ -13,6 +13,9 @@ class Title_Autoread extends Plugin {
 	private const FILTER_TITLE_TAG = '[auto-read]';
 	private const FILTER_TYPE_TITLE = 1;
 	private const ACTION_CATCHUP = 2;
+	// the preview sends at most this many groups of matches, and this many titles in each group
+	private const PREVIEW_GROUPS = 30;
+	private const PREVIEW_GROUP_ITEMS = 5;
 
 	/** @var PluginHost $host */
 	private $host;
@@ -91,7 +94,28 @@ class Title_Autoread extends Plugin {
 			'total' => count($m['ids']),
 			'unread' => count($m['unread_ids']),
 			'checked' => $m['checked'],
+			'groups' => array_slice($m['groups'], 0, self::PREVIEW_GROUPS),
+			'groups_total' => count($m['groups']),
 		]);
+	}
+
+	/**
+	 * The shape of a title: each run of digits becomes "#", but the " at owner/repo"
+	 * tail stays as it is, the same split as the regex builder of the front end.
+	 */
+	private static function _title_shape(string $title): string {
+		$tail = '';
+
+		if (preg_match('/ at (\S+\/\S+)\s*$/', $title, $m)) {
+			$pos = strrpos($title, ' at ' . $m[1]);
+
+			if ($pos !== false) {
+				$tail = substr($title, $pos);
+				$title = substr($title, 0, $pos);
+			}
+		}
+
+		return preg_replace('/\d+/', '#', $title) . $tail;
 	}
 
 	/** Marks the unread matches of the feed as read. Does not change a filter. */
@@ -266,9 +290,12 @@ class Title_Autoread extends Plugin {
 	}
 
 	/**
-	 * Tests each title of the feed with the filter code of tt-rss.
+	 * Tests each title of the feed with the filter code of tt-rss, newest first.
+	 * Groups the matches by the shape of the title, newest group first.
 	 *
-	 * @return array{ids: array<int>, unread_ids: array<int>, checked: int}
+	 * @return array{ids: array<int>, unread_ids: array<int>, checked: int,
+	 *   groups: array<array{shape: string, count: int, unread: int, last: string,
+	 *     items: array<array{id: int, title: string, date: string, unread: bool}>}>}
 	 */
 	private function _matches(int $feed_id, string $regex): array {
 		$filter = [
@@ -279,28 +306,45 @@ class Title_Autoread extends Plugin {
 			'actions' => [['type' => 'catchup', 'param' => '']],
 		];
 
-		$sth = $this->pdo->prepare("SELECT ue.ref_id, e.title, ue.unread
+		$sth = $this->pdo->prepare("SELECT ue.ref_id, e.title, ue.unread, e.date_entered
 			FROM ttrss_user_entries ue JOIN ttrss_entries e ON e.id = ue.ref_id
-			WHERE ue.feed_id = ? AND ue.owner_uid = ?");
+			WHERE ue.feed_id = ? AND ue.owner_uid = ? ORDER BY e.date_entered DESC");
 		$sth->execute([$feed_id, $_SESSION['uid']]);
 
 		$ids = [];
 		$unread_ids = [];
 		$checked = 0;
+		$groups = [];
 
 		while ($row = $sth->fetch()) {
 			$checked++;
+			$title = (string) $row['title'];
 
-			if (RSSUtils::eval_article_filters([$filter], (string) $row['title'], '', '', '', [])) {
-				$id = (int) $row['ref_id'];
-				$ids[] = $id;
+			if (!RSSUtils::eval_article_filters([$filter], $title, '', '', '', []))
+				continue;
 
-				if (sql_bool_to_bool($row['unread']))
-					$unread_ids[] = $id;
-			}
+			$id = (int) $row['ref_id'];
+			$unread = sql_bool_to_bool($row['unread']);
+			$date = mb_substr((string) $row['date_entered'], 0, 10);
+
+			$ids[] = $id;
+
+			if ($unread)
+				$unread_ids[] = $id;
+
+			// the rows come newest first, so the first row of a group gives its last date
+			$shape = self::_title_shape($title);
+			$groups[$shape] ??= ['shape' => $shape, 'count' => 0, 'unread' => 0, 'last' => $date, 'items' => []];
+			$groups[$shape]['count']++;
+
+			if ($unread)
+				$groups[$shape]['unread']++;
+
+			if (count($groups[$shape]['items']) < self::PREVIEW_GROUP_ITEMS)
+				$groups[$shape]['items'][] = ['id' => $id, 'title' => $title, 'date' => $date, 'unread' => $unread];
 		}
 
-		return ['ids' => $ids, 'unread_ids' => $unread_ids, 'checked' => $checked];
+		return ['ids' => $ids, 'unread_ids' => $unread_ids, 'checked' => $checked, 'groups' => array_values($groups)];
 	}
 
 	/** @return array<int> the ids that the call marked as read */

@@ -98,6 +98,8 @@ require(['dojo/_base/kernel', 'dojo/ready'], function (dojo, ready) {
 			_timer: null,
 			_seq: 0,
 			_undo: null,
+			// the shapes of the match groups that the user opened; they stay open after the next check
+			_open_groups: new Set(),
 
 			open: function (article_id) {
 				if (!this.panel)
@@ -141,6 +143,7 @@ require(['dojo/_base/kernel', 'dojo/ready'], function (dojo, ready) {
 				this._seq++;
 				this.state.matches = new Set();
 				this._clearUndo();
+				this._renderMatches(null);
 				this.highlight();
 			},
 
@@ -158,6 +161,11 @@ require(['dojo/_base/kernel', 'dojo/ready'], function (dojo, ready) {
 					oninput: () => this._schedule(),
 				});
 				this.ui.status = el('div', {class: 'tar-status'});
+				this.ui.matches = el('ul', {class: 'tar-matches'});
+				this.ui.matches_box = el('div', {class: 'tar-matches-box', style: 'display: none'}, [
+					el('label', {text: __('Matches, grouped by title shape (digits become #). A click opens a group.')}),
+					this.ui.matches,
+				]);
 				this.ui.templates = el('ul', {class: 'tar-templates'});
 				this.ui.filter = el('div', {class: 'tar-filter'});
 				this.ui.undo_text = el('span');
@@ -207,6 +215,7 @@ require(['dojo/_base/kernel', 'dojo/ready'], function (dojo, ready) {
 						el('label', {text: __('Title regex (PCRE, case-insensitive, as tt-rss filters use it)')}),
 						this.ui.regex,
 						this.ui.status,
+						this.ui.matches_box,
 						el('label', {text: __('Templates: a click inserts at the cursor')}),
 						this.ui.templates,
 						this.ui.filter,
@@ -396,6 +405,7 @@ require(['dojo/_base/kernel', 'dojo/ready'], function (dojo, ready) {
 				if (!this.ui.regex.value.trim()) {
 					this.state.matches = new Set();
 					this.highlight();
+					this._renderMatches(null);
 					this._status(__('The regex is empty.'), true);
 					return;
 				}
@@ -408,15 +418,81 @@ require(['dojo/_base/kernel', 'dojo/ready'], function (dojo, ready) {
 					if (reply.failure) {
 						this.state.matches = new Set();
 						this.highlight();
+						this._renderMatches(null);
 						this._status(reply.failure, true);
 						return;
 					}
 
 					this.state.matches = new Set(reply.ids);
 					this.highlight();
+					this._renderMatches(reply);
 					this._status(__('%d matches of %c articles in the feed, %u unread')
 						.replace('%d', reply.total).replace('%c', reply.checked).replace('%u', reply.unread));
 				});
+			},
+
+			// the groups come from the server, newest group first; each group has its newest titles
+			_renderMatches: function (reply) {
+				this.ui.matches.innerHTML = '';
+
+				if (!reply || !reply.groups || !reply.groups.length) {
+					this.ui.matches_box.style.display = 'none';
+					return;
+				}
+
+				this.ui.matches_box.style.display = '';
+
+				// one group needs no click to open
+				const single = reply.groups.length === 1;
+
+				reply.groups.forEach((g) => {
+					const open = single || this._open_groups.has(g.shape);
+
+					const head = el('li', {
+						class: 'tar-group' + (open ? ' open' : ''),
+						onclick: () => {
+							if (this._open_groups.has(g.shape))
+								this._open_groups.delete(g.shape);
+							else
+								this._open_groups.add(g.shape);
+
+							this._renderMatches(reply);
+						},
+					}, [
+						el('span', {class: 'tar-group-count', text: String(g.count)}),
+						el('code', {text: (open ? '▾ ' : '▸ ') + g.shape}),
+						el('span', {
+							class: 'tar-date',
+							text: (g.unread ? __('%u unread, ').replace('%u', g.unread) : '') + __('last %s').replace('%s', g.last),
+						}),
+					]);
+
+					this.ui.matches.appendChild(head);
+
+					if (!open)
+						return;
+
+					g.items.forEach((item) => {
+						this.ui.matches.appendChild(el('li', {class: 'tar-item' + (item.unread ? ' unread' : '')}, [
+							el('span', {class: 'tar-item-title', text: item.title}),
+							el('span', {class: 'tar-date', text: item.date}),
+						]));
+					});
+
+					if (g.count > g.items.length) {
+						this.ui.matches.appendChild(el('li', {
+							class: 'tar-more',
+							text: __('... %d more').replace('%d', g.count - g.items.length),
+						}));
+					}
+				});
+
+				if (reply.groups_total > reply.groups.length) {
+					this.ui.matches.appendChild(el('li', {
+						class: 'tar-more',
+						text: __('... %d more groups').replace('%d', reply.groups_total - reply.groups.length),
+					}));
+				}
 			},
 
 			// a data attribute, not a class: the row observer of tt-rss syncs class changes to the server

@@ -18,6 +18,7 @@ A feed of GitHub releases can bring many nightly or preview builds with no text.
 - The regex builder escapes the title and changes each run of digits into `\d+`. The " at owner/repo" part of a GitHub release title stays literal, so `t3code` does not become `t\d+code`.
 - The server checks the regex with the same code that the tt-rss filters use. Thus the preview shows exactly the articles that the filter will catch. An invalid regex shows the error of PCRE (the regex engine of PHP).
 - During a scroll, the list loads more rows, and the highlight stays on them.
+- Under the regex, the panel lists the matches of the whole feed, grouped by the shape of the title. The shape changes each run of digits into `#`, for example `lklynet released v#.#.#-nightly.#.# at lklynet/aurral`. Each group shows its number of matches, its unread matches and the date of its newest match. A click opens a group and shows its five newest titles. Thus you see a match that the headline list does not show, for example a release of another repository. The panel shows the 30 newest groups.
 - The templates column gives common patterns. A click inserts a template at the cursor or replaces the selected text. `<repo>` in a template becomes the repository of the current title. `<component>` becomes the name before `@` in a title such as `fluxerapp released fluxer-admin@2026.1219.32200 at fluxerapp/fluxer`. If the title has no such part, the template is grey:
 
   | Template | Regex |
@@ -67,13 +68,14 @@ To update the plugin, run `git pull` in that folder. A script that runs `git pul
 
 ## Tests
 
-The regex builder and the templates have a test on real titles:
+The regex builder, the templates and the title shape of the match groups have tests on real titles:
 
 ```bash
 node tests/regex_test.mjs
+php tests/shape_test.php
 ```
 
-GitHub Actions runs this test, `node --check` and `php -l` on each push and pull request.
+GitHub Actions runs these tests, `node --check` and `php -l` on each push and pull request.
 
 ## License
 
